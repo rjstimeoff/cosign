@@ -4,6 +4,29 @@ Chart portal prototype for the Concordare Trials take-home. See
 [README.md](./README.md) for what it is and
 [DECISIONS.md](./DECISIONS.md) for why it is that way.
 
+## Current state: blank on purpose
+
+**The app renders nothing.** `App.tsx` is an empty `SessionProvider` over a
+white page. This is deliberate, not broken.
+
+RJ took the visual design back to zero because too much of it had been decided
+by Claude rather than by RJ. **Do not rebuild it.** Do not "restore" the shell,
+the two-pane chart, Home, or the rail because they are mentioned below or
+because the files are still on disk. Build only what is asked for, when it is
+asked for.
+
+- **[FUNCTIONALITY.md](./FUNCTIONALITY.md) is the working document.** It lists
+  every feature, the file holding its logic, and the invariants a new design
+  has to keep. Read it before adding any UI.
+- **Logic is intact and layout-agnostic.** `data/`, `state/`, `lib/` were not
+  touched by the strip. `significance` lives in the data, so re-ranking and
+  re-styling never touch logic.
+- **The old design is at git `f84d22b`**, and its component files are still on
+  disk but unrendered. Both are for *recovering* a decision, not a default to
+  return to. Ask before reusing one.
+
+The one surviving visual decision is the white canvas (`--color-bg`).
+
 ## Design system
 
 The visual language lives in [`src/ui-kit/`](./src/ui-kit/README.md).
@@ -32,20 +55,14 @@ tabular figures**, against the kit's instinct to give numbers to the mono face:
 `146/92` is a measurement a clinician reads under time pressure, not an
 identifier the machine owns.
 
-**Layout inside a pane uses container queries, never viewport breakpoints.**
-The chart pane is the window minus the rail minus the note — roughly 840px on a
-1536px screen — so `xl:` fired on a column that was never xl-wide and the cards
-inside it wrapped. `ChartView`'s left pane is an `@container`; size its children
-with `@2xl:` / `@3xl:`. Any new pane needs the same treatment.
+**Any pane narrower than the window uses container queries, not viewport
+breakpoints.** Learned the hard way: a pane that was the window minus a rail
+minus a side panel — roughly 840px on a 1536px screen — had `xl:` firing on a
+column that was never xl-wide, and its contents wrapped. Mark the pane
+`@container` and size its children with `@2xl:` / `@3xl:`. This applies to any
+multi-column layout, whatever gets built.
 
-## Current phase: visual design
-
-All five required interactions work. Functionality is done; do not rebuild it.
-State, data model, access logic, and note lifecycle are layout-agnostic and
-carry over unchanged — `significance` lives in the data, so re-ranking and
-re-styling never touches logic.
-
-What is being rebuilt: the views. Layout, typography, colour, density, motion.
+## Designing from here
 
 **Deliberate constraint: no reference-gathering.** RJ chose to design this
 without looking at existing EHRs, so the result reads as an outsider's take
@@ -53,84 +70,54 @@ rather than a copy of Epic's habits. Be an outsider on *structure*; stay an
 insider on *notation* — `146/92`, tabular figures, units after values. Breaking
 those reads as naive, not fresh.
 
-### Settled
-
-- **Layout shell — two panes inside an app frame.** A left rail holds the
-  product (Today, Inbox, Activity, the open chart, and the account chip). The
-  chart itself is evidence left, visit note right, both live. The note no
-  longer sits six sections down.
-- **The exoskeleton.** The chart is a screen inside a product, not the product.
-  It opens from **Today**, a real schedule of eight; only Jordan's row opens,
-  and the screen says so. The role switcher moved to the rail's foot, because
-  "who am I" is account chrome and was previously sharing a bar with "who am I
-  looking at".
-- **The queue found an address.** "What is blocked on me" is not a property of
-  whichever chart is open, so the co-sign and access queues left the chart and
-  became **Inbox**, with a rail badge. Both roles have one and they are not
-  mirror images: the physician's is a work queue, the PA's is a status board.
-- **The standing bar** answers who / why they are here / what is blocking, and
-  its chips link to the evidence. `safetyFlags()` in `lib/derive.ts` is the one
-  source the bar and the banner share — they used to disagree on the count.
-- **Pinning (D21).** A clinician can promote any measurement above the
-  automatic ranking. Pins are shared, attributed and audited, so the ranking
-  reads as a default rather than a verdict. A pinned trend *moves* — it never
-  appears twice; see `applyPins()` in `lib/derive.ts`.
-
-### The rail
-
-**Home replaced Today.** A schedule is a queue, and a queue can only say who is
-next — landing on one every morning is what made the app feel like a conveyor
-belt. Home says where you stand: greeting, **Waiting on you**, and the schedule
-as a *section* with a `n of 8 seen` marker.
-
-**"Waiting on you" holds debts only — never findings.** It first shipped as
-"Blocked on you" and mixed the two: a note Sam owes (nothing moves until Sam
-moves it) sat beside "2 safety conflicts", which is a *fact*, not a debt.
-Nothing is waiting on Sam because Jordan is on amoxicillin. With both in one
-list no heading could be accurate, which is what made the section read as
-vague. Safety flags now ride on the **schedule row for the patient they
-describe**, so scanning the day shows which patients are hot before you open
-anything. Keep that separation — anything added here must be something that
-does not happen unless this person does it.
-
-**Two searches, two verbs — and they must not merge.** The rail field *goes
-somewhere* (patients, by name / MRN / reason). The standing-bar field *finds
-something here*. A navigation field that re-scoped itself to the open chart
-could no longer take you to a different patient, which is the one thing it is
-for; it also could not be used from muscle memory, because you would have to
-look at the screen to predict what typing does. `/` focuses the chart field.
-
-Chart search **dims, never filters**. Removing non-matches would destroy the
-ranking the instant you typed a character and would make the chart briefly lie
-about its own contents. Matching rows stay lit, sections containing a match
-`forceOpen` — a search that reports "3 matches" and leaves them inside collapsed
-sections has not found anything.
-
-Rejected in the same pass: **fake messages in the Inbox.** Inbox means *work
-blocked on you*; burying two real decisions under six invented ones would ship
-the "before" state inside the "after".
-
-Still open: **Activity's scope.** Its content is one patient's log but its rail
-position claims practice-wide. Either make it genuinely cross-patient (needs
-invented data) or move it into the chart beside the note. Leaning the latter.
+Design decisions are RJ's to make. Offer options and a recommendation; do not
+settle a layout, a hierarchy, or a screen's contents unilaterally because it
+seems obvious.
 
 ### Open questions
 
 - **Safety flags vs. the kit.** The kit's `--bad` and `--warn` are muted by
   design. The allergy conflict may be the one place the app should shout. Test
   it rather than assume.
-- **The note pane's empty state.** Before the note is started the right pane is
-  mostly air, which undersells the thing the layout was rearranged to promote.
+- **Activity's scope.** Its content is one patient's log. If it ever becomes a
+  top-level destination again, that position claims practice-wide and the two
+  disagree — either make it genuinely cross-patient (needs invented data) or
+  keep it inside the chart.
 
-### Known weaknesses to fix
+---
 
-1. Competent but characterless — reads as an internal tool, no point of view.
-   The shell now has a structure; the *typography* still does not have a voice.
-2. Trend cards carry the whole "findable in seconds" argument and do not look
-   like the hero.
-3. The expiry moment is functional, not memorable. It is the hardest thing in
-   the brief and deserves real motion.
-4. Density is uneven — the top breathes, "Full chart" is cramped.
-5. No dark mode, no design-system page.
-6. `Today` and `Inbox` are laid out plainly. They exist to establish the frame
-   and have not had a design pass of their own.
+## Reference only — the design that was stripped
+
+Everything below describes the version at git `f84d22b`. It is recorded so the
+*reasoning* is not lost, **not as a plan and not as a default.** Several of
+these are good arguments; none of them are decisions any more. Do not implement
+one because it appears here.
+
+- **Two-pane chart inside an app frame.** A left rail held the product; the
+  chart was evidence left, visit note right, both live. It existed because the
+  note — the reason the PA opened the screen — had been sitting six sections
+  down a long page.
+- **The exoskeleton.** The chart as a screen you enter from a schedule, rather
+  than the whole app. The role switcher sat at the rail's foot, on the argument
+  that "who am I" is account chrome and should not share a bar with "who am I
+  looking at".
+- **Inbox as a place.** "What is blocked on me" is not a property of whichever
+  chart happens to be open, so the co-sign and access queues became a
+  destination with a badge. Both roles had one, and they were not mirror
+  images: the physician's a work queue, the PA's a status board.
+- **A standing bar** carrying who / why they are here / what is blocking.
+- **Home over a bare schedule.** A schedule is a queue and can only say who is
+  next; Home said where you stand. Its "Waiting on you" section held debts
+  only — never findings — because a note Sam owes and a safety conflict are
+  different kinds of thing and one heading cannot cover both. Findings rode on
+  the schedule row of the patient they described.
+- **Two searches, two verbs.** A navigation field (go somewhere) and a
+  find-in-record field (locate here), kept separate on the grounds that a
+  navigation field which re-scopes to the open chart can no longer reach a
+  different patient. Chart search dimmed rather than filtered.
+- **Rejected then, and the reasoning still holds:** fake messages in the Inbox
+  would bury real decisions under invented ones.
+
+Two of these are not really visual and are recorded as invariants in
+`FUNCTIONALITY.md` rather than here: **pinning** (§9) and the **derivation of
+safety flags from one source** (§4).

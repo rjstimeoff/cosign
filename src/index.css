@@ -122,18 +122,16 @@ body,
 }
 
 /*
-  The shell is full-height and does not scroll; its panes do. This is the one
-  case ui-kit/tokens.css calls out as legitimate for `overflow: hidden` on the
-  body — a fixed frame around scrolling content, rather than a normal document.
+  The canvas, and currently the only visual decision the app makes.
 
-  The canvas is white and the chrome is one step off it (ink-50), which is the
-  kit's paper-and-ink relationship translated into this app's cooler neutral
-  ramp. Borrowing the kit's warm #f7f7f5 literally would have put a warm grey
-  against a cool one and read as a mistake; the *rule* travels, the hex does not.
+  `overflow: hidden` used to live here because the shell was full-height and
+  non-scrolling while its panes scrolled — the one case ui-kit/tokens.css calls
+  out as legitimate. That shell is gone, and leaving the rule behind would
+  silently break the first normal scrolling page built on top of this. Put it
+  back only if a fixed full-height frame returns.
 */
 body {
   margin: 0;
-  overflow: hidden;
   background: var(--color-bg);
   color: var(--color-ink-800);
   font-family: var(--font-sans);
