@@ -1,0 +1,185 @@
+@import 'tailwindcss';
+
+/*
+  Design tokens.
+
+  Two rules drive the whole palette:
+
+  1. Colour is reserved for clinical meaning. Chrome, structure, and navigation
+     are greyscale. If something is coloured, it is because a clinician needs
+     to notice it — never because it looked nice.
+  2. Access state is expressed in a separate hue family (violet) from clinical
+     urgency (amber/red). A locked item is not an emergency, and an emergency
+     is not a permissions problem. Sharing a colour between them would make
+     both harder to read.
+*/
+
+@theme {
+  /* The canvas. White, so the note reads as paper and the rail reads as
+     chrome sitting one step off it. */
+  --color-bg: #ffffff;
+
+  /* Neutrals — the chart is mostly this */
+  --color-ink-950: #0b0f14;
+  --color-ink-900: #131a22;
+  --color-ink-800: #1e2833;
+  --color-ink-700: #33414f;
+  --color-ink-600: #4b5c6b;
+  --color-ink-500: #6b7c8c;
+  --color-ink-400: #93a2b0;
+  --color-ink-300: #bcc7d1;
+  --color-ink-200: #dae1e7;
+  --color-ink-100: #eaeff3;
+  --color-ink-50: #f5f8fa;
+
+  /* Clinical significance */
+  --color-critical-700: #9f1239;
+  --color-critical-600: #be123c;
+  --color-critical-500: #e11d48;
+  --color-critical-100: #ffe4e9;
+  --color-critical-50: #fff1f3;
+
+  --color-attn-700: #92400e;
+  --color-attn-600: #b45309;
+  --color-attn-500: #d97706;
+  --color-attn-100: #fef3c7;
+  --color-attn-50: #fffbeb;
+
+  --color-good-700: #15803d;
+  --color-good-600: #16a34a;
+  --color-good-100: #dcfce7;
+  --color-good-50: #f0fdf4;
+
+  /* Access state — deliberately a different hue family */
+  --color-gate-700: #5b21b6;
+  --color-gate-600: #6d28d9;
+  --color-gate-500: #8b5cf6;
+  --color-gate-100: #ede9fe;
+  --color-gate-50: #f5f3ff;
+
+  /* Interactive */
+  --color-link-700: #1d4ed8;
+  --color-link-600: #2563eb;
+  --color-link-100: #dbeafe;
+
+  /* ── THREE FACES, THREE JOBS ──────────────────────────────────────────
+     Taken from ui-kit/tokens.css rather than redeclared, so there is one
+     definition and Tailwind's font-sans / font-mono / font-serif utilities
+     resolve to the kit's faces.
+
+     --sans   Inter. Chrome, labels, and — the one place this app departs
+              from the kit — every clinical value. A lab result is not "raw
+              data the machine owns"; it is a measurement a clinician reads
+              under time pressure, and Inter's tabular figures are the
+              insider notation. Setting 146/92 in Garamond would read as
+              naive, which is exactly the failure the brief warns about.
+     --mono   Geist Mono. The metal: MRNs, ICD-10 codes, reference ranges,
+              timestamps. Identifiers the system owns, not findings.
+     --serif  EB Garamond. Display only — the patient's name and page
+              titles. Never a paragraph, never a number. */
+  --font-sans: var(--sans);
+  --font-mono: var(--mono);
+  --font-serif: var(--serif);
+
+  /* ── RADIUS IS A CONSTANT, NEVER A RATIO ──────────────────────────────
+     The kit's three constants, mapped onto Tailwind's scale so `rounded-lg`
+     means "the kit's 14px" everywhere instead of Tailwind's default 8. This
+     is most of why the chart previously read as a generic admin tool: every
+     card was at the framework's default radius. */
+  --radius-sm: 6px;
+  --radius-md: var(--r-sm); /* 8px */
+  --radius-lg: var(--r); /* 14px */
+  --radius-xl: var(--r);
+  --radius-pill: var(--r-pill); /* 28px — a true pill up to 56px tall */
+
+  /* A tight type scale. Clinical density means small steps, not big ones. */
+  --text-2xs: 0.6875rem; /* 11px — metadata, timestamps */
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem; /* 12px — table cells, labels */
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.8125rem; /* 13px — body default */
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.875rem; /* 14px — emphasis body */
+  --text-base--line-height: 1.375rem;
+  --text-lg: 1rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.625rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.875rem;
+  --text-num: 1.375rem; /* the "one number that matters" size */
+  --text-num--line-height: 1.5rem;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/*
+  The shell is full-height and does not scroll; its panes do. This is the one
+  case ui-kit/tokens.css calls out as legitimate for `overflow: hidden` on the
+  body — a fixed frame around scrolling content, rather than a normal document.
+
+  The canvas is white and the chrome is one step off it (ink-50), which is the
+  kit's paper-and-ink relationship translated into this app's cooler neutral
+  ramp. Borrowing the kit's warm #f7f7f5 literally would have put a warm grey
+  against a cool one and read as a mistake; the *rule* travels, the hex does not.
+*/
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--color-bg);
+  color: var(--color-ink-800);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Lab values, vitals, dates — anything that gets scanned in a column.
+   Tabular figures keep digits aligned so the eye can compare down a column. */
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+/* Visible focus everywhere. Keyboard use is a default here, not a retrofit. */
+:where(a, button, [tabindex], input, textarea, select):focus-visible {
+  outline: 2px solid var(--color-link-600);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* Transitions carry meaning here, so they are short and eased out — a state
+   change should register as having happened, not as a performance. */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes popIn {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translate(-50%, 12px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

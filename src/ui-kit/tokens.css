@@ -1,0 +1,151 @@
+/* ───────────────────────────────────────────────────────────────────────────
+   tokens.css — the visual language (light, warm-neutral)
+
+   Paper and ink. Soft-gray chrome, white canvas, near-black text. Color is
+   earned: the palette below is deliberately almost entirely grayscale, and the
+   only hues in it are ones that carry meaning (see ACCENT PAIR and STATUS INK).
+
+   Two sections:
+     1. TOKENS  — required. Custom properties only, safe to drop anywhere.
+     2. BASE    — optional. Opinionated resets. Delete if it fights your own.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Geist+Mono:wght@400;500&display=swap');
+
+/* ── 1. TOKENS ─────────────────────────────────────────────────────────────── */
+
+:root {
+  /* Surfaces, lightest to heaviest. --bg is the canvas; --sidebar and
+     --surface are chrome; --surface-2 is the pressed/quiet state. */
+  --bg: #ffffff;
+  --sidebar: #f7f7f5;
+  --surface: #f3f3f1;
+  --surface-2: #ececea;
+  --border: #e6e6e2;
+  --border-soft: #eeeeeb;
+
+  /* Ink, darkest to lightest. --ink-line is for hairlines that need to read as
+     drawn rather than as a container edge. */
+  --text: #191917;
+  --text-dim: #6c6c66;
+  --text-faint: #9c9c94;
+  --ink-line: #cfcfc8;
+
+  /* ── ACCENT PAIR ────────────────────────────────────────────────────────
+     The one place color enters the interface by choice, and the only thing
+     glass-input.css needs from you.
+
+     These are a PAIR, not two unrelated accents. The glass bezel splits light
+     through them: leading fringe --partner, white core, trailing fringe
+     --anchor. That is why there are two. Pick colors that look like the same
+     light dispersed, not like a brand and its complement. Warm/cool opposites
+     across a neutral work well (terracotta against payne's grey was the
+     original).
+
+     Defaults are graphite, so an unset project renders an honest monochrome
+     rim rather than borrowing someone else's hue. Override them at :root, or
+     on any subtree, or per-element inline. */
+  --anchor: #6c6c66;
+  --partner: #9c9c94;
+
+  /* ── STATUS INK ─────────────────────────────────────────────────────────
+     The exception to "color is earned", and it earns it: these name what
+     happened, which is material, not decoration. Muted to sit on paper and
+     pulled away from terracotta/sap green so they never look like a brand.
+     Read as added/removed in a diff, or ok/failed/attention in an ops view. */
+  --ok: #2f6f45;
+  --ok-bg: rgba(47, 111, 69, 0.08);
+  --bad: #9c3a36;
+  --bad-bg: rgba(156, 58, 54, 0.07);
+  --warn: #9a6a1e;
+  --warn-bg: rgba(154, 106, 30, 0.07);
+
+  /* ── RADIUS IS A CONSTANT, NEVER A RATIO ────────────────────────────────
+     CSS clamps a radius to half the shorter side, so --r-pill renders as a
+     true pill on anything 56px tall or shorter and relaxes into a clean
+     rounded rect as the box grows. The pill is not a state you design, it is
+     what 28px looks like at 56px tall. (This is the trick 999px cannot do: on
+     a tall box it bows the sides into a lozenge.) */
+  --r-pill: 28px;
+  --r: 14px;
+  --r-sm: 8px;
+
+  --shadow-sm: 0 1px 2px rgba(20, 20, 18, 0.05);
+  --shadow-card: 0 1px 2px rgba(20, 20, 18, 0.04), 0 8px 24px rgba(20, 20, 18, 0.06);
+
+  /* ── THREE FACES, THREE JOBS ────────────────────────────────────────────
+     --sans   chrome, labels, UI, and body copy
+     --mono   "the metal": every raw value the machine owns. IDs, emails,
+              phone numbers, filenames, code, tags. Never let the prose face
+              set a filename.
+     --serif  display only. Mastheads, hero lines, a title you want read as
+              editorial. Not for paragraphs at these sizes. */
+  --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --mono: 'Geist Mono', 'SF Mono', ui-monospace, Menlo, monospace;
+  --serif: 'EB Garamond', Garamond, 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+
+  /* Prose runs one step above chrome. 15px is right for a label you glance at
+     and a touch tight for a paragraph you actually read. */
+  --prose-size: 16px;
+  --prose-leading: 1.6;
+
+  /* One measure for the whole main column. When the content and the input
+     share a left and a right edge they read as one document instead of two
+     grids. Two vars could drift apart, one cannot. */
+  --column: 860px;
+
+  color-scheme: light;
+}
+
+/* ── 2. BASE (optional) ────────────────────────────────────────────────────
+   Delete this whole section if your project already has a reset. Nothing in
+   glass-input.css depends on it except `box-sizing: border-box`, which the
+   glass box does need.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  /* NOTE: the original app also set `overflow: hidden` here, because it was a
+     fixed full-height shell that scrolled its own panes. That is app-specific
+     and will silently break a normal scrolling page, so it is not included.
+     Add it back only if you are building a full-height, non-scrolling shell. */
+}
+
+::selection {
+  background: rgba(25, 25, 23, 0.1);
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #dcdcd6;
+  border-radius: var(--r-sm);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: #cbcbc4;
+  background-clip: padding-box;
+}
+
+button {
+  font-family: inherit;
+}
