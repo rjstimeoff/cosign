@@ -84,10 +84,9 @@ export default function Sidebar({
 
       {/* ---- Go somewhere -------------------------------------------------- */}
       <div className="px-3 pb-1 pt-2">
-        <div
-          className="flex items-center gap-2 rounded-[10px] border bg-white px-3 py-2.5 focus-within:border-[var(--text-faint)]"
-          style={{ borderColor: 'var(--border)' }}
-        >
+        {/* Border is a class too — see the note in `Row`. Inline `borderColor`
+            was overriding `focus-within:` and the field never showed focus. */}
+        <div className="flex items-center gap-2 rounded-[10px] border border-[var(--border)] bg-white px-3 py-2.5 transition-colors focus-within:border-[var(--text-dim)]">
           <svg
             aria-hidden="true"
             width="14"
@@ -223,21 +222,27 @@ function Row({
   gated?: boolean
 }) {
   return (
-    /* Active differs by *surface*, not by ink. The reference sets every row in
-       the same near-black and lets the pressed background carry the state —
-       dimming the inactive ones as well would say "these are less real", which
-       is not what being on another screen means. */
+    /*
+      Background and colour are classes, never inline `style`.
+
+      They were inline, alongside `hover:bg-[…]` in the className — and an
+      inline style beats a class, so `background: transparent` won every time
+      and the hover state could not paint at all. Any property that has a
+      `hover:` or `focus:` variant has to live in the class list; putting the
+      base value in `style` silently disables the variant.
+
+      Selected darkens *and* takes the pressed surface. Two signals rather than
+      one: the surface says where you are, the ink says it is live.
+    */
     <button
       type="button"
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
-      className={`flex w-full items-center gap-2 rounded-lg px-3 py-[9px] text-left text-[14px] transition-colors ${
-        active ? '' : 'hover:bg-[var(--surface)]'
+      className={`flex w-full items-center gap-2 rounded-lg px-3 py-[9px] text-left text-[14px] transition-colors duration-100 ${
+        active
+          ? 'bg-[var(--surface-2)] font-medium text-[var(--text)]'
+          : 'text-[var(--text-dim)] hover:bg-[var(--surface)] hover:text-[var(--text)]'
       }`}
-      style={{
-        background: active ? 'var(--surface-2)' : 'transparent',
-        color: 'var(--text)',
-      }}
     >
       <span className="min-w-0 truncate">{label}</span>
 
