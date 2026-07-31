@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Mark } from '../ui-kit/Mark'
 import { useSession } from '../state/session'
 import type { Role } from '../data/types'
@@ -52,6 +52,40 @@ export default function Sidebar({
 }) {
   const { role, setRole, notes, requests } = useSession()
   const [query, setQuery] = useState('')
+
+  /*
+    One highlight, not one per row.
+
+    Every row used to paint its own background on hover, which meant the
+    selected row and the hovered row were two separate highlights arguing about
+    which one you were looking at. A single blob that travels between them
+    makes selection and hover the same object: it rests on where you are and
+    goes to meet where you are pointing.
+
+    It is measured rather than animated between fixed positions, because rows
+    are not a uniform height — the Inbox badge and a long patient name both
+    change it — and a blob that assumed they were would drift.
+  */
+  const listRef = useRef<HTMLDivElement>(null)
+  const [hovered, setHovered] = useState<string | null>(null)
+  const [blob, setBlob] = useState({ top: 0, height: 0, shown: false })
+
+  /* When a chart is open the active row is the chart's own entry under Recent,
+     not a nav destination — so the blob has to resolve `'chart'` to that id or
+     it would find nothing and fade out while you are standing on it. */
+  const activeKey = at === 'chart' ? (recent[0]?.id ?? '') : at
+  const target = hovered ?? activeKey
+
+  useLayoutEffect(() => {
+    const row = listRef.current?.querySelector<HTMLElement>(
+      `[data-row="${CSS.escape(target)}"]`,
+    )
+    if (!row) {
+      setBlob((b) => ({ ...b, shown: false }))
+      return
+    }
+    setBlob({ top: row.offsetTop, height: row.offsetHeight, shown: true })
+  }, [target, recent.length, role])
 
   const me = PEOPLE[role]
   const other: Role = role === 'pa' ? 'physician' : 'pa'
@@ -115,50 +149,80 @@ export default function Sidebar({
         </div>
       </div>
 
-      {/* ---- Nav ----------------------------------------------------------- */}
-      <ul className="px-3 pt-3">
-        {NAV.map((item) => (
-          <li key={item.key}>
-            <Row
-              active={at === item.key}
-              onClick={() => go(item.key)}
-              label={item.label}
-              badge={
-                item.key === 'inbox' && role === 'physician' && waiting > 0
-                  ? waiting
-                  : undefined
-              }
-              /* Activity's contents are physician-only, but the entry stays
-                 visible to the PA. Being watched in secret is worse than being
-                 watched — D17. */
-              gated={item.key === 'activity' && role === 'pa'}
-            />
-          </li>
-        ))}
-      </ul>
+      {/* ---- Nav and Recent, sharing one highlight ------------------------- */}
+      <div
+        ref={listRef}
+        className="relative pt-3"
+        onMouseLeave={() => setHovered(null)}
+      >
+        {/* The blob. Transform and height are transitioned at slightly
+            different rates on purpose — the height lags the travel, so it
+            stretches a little on the way and settles after it lands. The
+            overshoot in the easing curve is what makes it read as a jump
+            rather than a slide. `prefers-reduced-motion` is handled globally
+            in index.css, which flattens the duration to nothing. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3 right-3 rounded-lg"
+          style={{
+            background: 'var(--surface-2)',
+            height: blob.height,
+            transform: `translateY(${blob.top}px)`,
+            opacity: blob.shown ? 1 : 0,
+            transition:
+              'transform 260ms cubic-bezier(.34,1.46,.64,1), height 340ms cubic-bezier(.34,1.46,.64,1), opacity 140ms ease',
+          }}
+        />
 
-      {/* ---- Recent -------------------------------------------------------- */}
-      {recent.length > 0 && (
-        <>
-          <p
-            className="px-4 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-[0.06em]"
-            style={{ color: 'var(--text-faint)' }}
-          >
-            Recent
-          </p>
-          <ul className="px-3">
-            {recent.map((r) => (
-              <li key={r.id}>
-                <Row
-                  active={at === 'chart'}
-                  onClick={() => onOpenRecent?.(r.id)}
-                  label={r.name}
-                />
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+        <ul className="relative px-3">
+          {NAV.map((item) => (
+            <li key={item.key}>
+              <Row
+                rowKey={item.key}
+                active={at === item.key}
+                hovered={hovered === item.key}
+                onHover={() => setHovered(item.key)}
+                onClick={() => go(item.key)}
+                label={item.label}
+                badge={
+                  item.key === 'inbox' && role === 'physician' && waiting > 0
+                    ? waiting
+                    : undefined
+                }
+                /* Activity's contents are physician-only, but the entry stays
+                   visible to the PA. Being watched in secret is worse than
+                   being watched — D17. */
+                gated={item.key === 'activity' && role === 'pa'}
+              />
+            </li>
+          ))}
+        </ul>
+
+        {recent.length > 0 && (
+          <>
+            <p
+              className="relative px-4 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-[0.06em]"
+              style={{ color: 'var(--text-faint)' }}
+            >
+              Recent
+            </p>
+            <ul className="relative px-3">
+              {recent.map((r) => (
+                <li key={r.id}>
+                  <Row
+                    rowKey={r.id}
+                    active={at === 'chart'}
+                    hovered={hovered === r.id}
+                    onHover={() => setHovered(r.id)}
+                    onClick={() => onOpenRecent?.(r.id)}
+                    label={r.name}
+                  />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
 
       <div className="flex-1" />
 
@@ -207,41 +271,44 @@ export default function Sidebar({
   )
 }
 
-/** One line in the sidebar. Active gets the pressed surface, nothing else. */
+/**
+ * One line in the sidebar.
+ *
+ * Carries no background of its own — the travelling blob behind the list is
+ * the only surface. All a row does is set its ink, so hover and selection can
+ * never paint two competing highlights.
+ */
 function Row({
+  rowKey,
   active,
+  hovered,
+  onHover,
   onClick,
   label,
   badge,
   gated,
 }: {
+  rowKey: string
   active: boolean
+  hovered: boolean
+  onHover: () => void
   onClick: () => void
   label: string
   badge?: number
   gated?: boolean
 }) {
   return (
-    /*
-      Background and colour are classes, never inline `style`.
-
-      They were inline, alongside `hover:bg-[…]` in the className — and an
-      inline style beats a class, so `background: transparent` won every time
-      and the hover state could not paint at all. Any property that has a
-      `hover:` or `focus:` variant has to live in the class list; putting the
-      base value in `style` silently disables the variant.
-
-      Selected darkens *and* takes the pressed surface. Two signals rather than
-      one: the surface says where you are, the ink says it is live.
-    */
     <button
       type="button"
+      data-row={rowKey}
       onClick={onClick}
+      onMouseEnter={onHover}
+      onFocus={onHover}
       aria-current={active ? 'page' : undefined}
-      className={`flex w-full items-center gap-2 rounded-lg px-3 py-[9px] text-left text-[14px] transition-colors duration-100 ${
-        active
-          ? 'bg-[var(--surface-2)] font-medium text-[var(--text)]'
-          : 'text-[var(--text-dim)] hover:bg-[var(--surface)] hover:text-[var(--text)]'
+      className={`relative flex w-full items-center gap-2 rounded-lg px-3 py-[9px] text-left text-[14px] transition-colors duration-150 ${
+        active ? 'font-medium' : ''
+      } ${
+        active || hovered ? 'text-[var(--text)]' : 'text-[var(--text-dim)]'
       }`}
     >
       <span className="min-w-0 truncate">{label}</span>
