@@ -1,114 +1,85 @@
+/* Workhorse face — Host Grotesk (Google Fonts). */
+@import url('https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
 @import 'tailwindcss';
 
 /*
-  Design tokens.
+  The design system, built from scratch with RJ, one decision at a time.
+  Every token below is a choice we made together; nothing is here by default.
 
-  Two rules drive the whole palette:
+  Non-design plumbing (box reset, keyboard focus, tabular figures, the
+  reduced-motion guard) lives further down.
 
-  1. Colour is reserved for clinical meaning. Chrome, structure, and navigation
-     are greyscale. If something is coloured, it is because a clinician needs
-     to notice it — never because it looked nice.
-  2. Access state is expressed in a separate hue family (violet) from clinical
-     urgency (amber/red). A locked item is not an emergency, and an emergency
-     is not a permissions problem. Sharing a colour between them would make
-     both harder to read.
+  ── Decisions so far ──
+  · Canvas    — pure white (#ffffff). Crisp, neutral, maximum contrast.
+  · Ink       — warm near-black (#1c1917). A humane mark on a crisp ground.
+  · Type      — Host Grotesk, ONE face for the whole project. No separate
+                display or mono face; names, body, and identifiers are all
+                differentiated by size, weight, and tabular figures instead.
+  · Greys     — one warm neutral family (same brown undertone as the ink):
+                ink-soft / ink-muted / ink-faint text, plus hairline and fill.
+  · Accent    — deep teal. Interaction + identity: base / strong (hover) /
+                tint. Kept clear of the red/amber/green status lanes.
+  · Status    — vibrant green / amber / red, used as ACCENTS (a dot, a mark,
+                colored text, a thin fill) not big color blasts. positive /
+                caution / danger, each a saturated base + a soft tint.
+  · Locked    — NO dedicated hue. A gated/permission item reads as neutral grey
+                (the existing ink-muted/faint), disambiguated from "disabled" by
+                a lock mark at component time, not by colour.
+  · Stable    — the one trend state that is NOT grey: a washed sky-blue
+                (#38bdf8) for a measurement holding steady, so "in range" reads
+                as calm rather than absent. It marks a clinical TREND state, not
+                access — Locked (above) stays hueless. Added after the first
+                pass, so the "colour is complete" note below is a checkpoint, not
+                a lock.
+
+  ── Colour is complete. ──
+
+  · Space     — one scale everything snaps to, base 4px, non-linear steps:
+                2 · 4 · 8 · 12 · 16 · 24 · 32 · 48 · 64. Same values serve
+                padding, gap, and margin. Maps 1:1 onto Tailwind's 4px scale,
+                so no custom tokens — a documented, held-to subset.
+  · Radius    — ONE radius (16px) on everything, plus pill (999) for
+                fully-round things. Maximum uniformity; nothing is rounder by
+                accident. Generous and soft, matched to the block reference.
 */
 
 @theme {
-  /* The canvas. White, so the note reads as paper and the rail reads as
-     chrome sitting one step off it. */
-  --color-bg: #ffffff;
+  /* The ground every screen sits on. */
+  --color-canvas: #ffffff;
 
-  /* Neutrals — the chart is mostly this */
-  --color-ink-950: #0b0f14;
-  --color-ink-900: #131a22;
-  --color-ink-800: #1e2833;
-  --color-ink-700: #33414f;
-  --color-ink-600: #4b5c6b;
-  --color-ink-500: #6b7c8c;
-  --color-ink-400: #93a2b0;
-  --color-ink-300: #bcc7d1;
-  --color-ink-200: #dae1e7;
-  --color-ink-100: #eaeff3;
-  --color-ink-50: #f5f8fa;
+  /* The warm neutral family. Primary ink is the darkest; the rest share its
+     brown undertone so the greys read as one set. */
+  --color-ink: #1c1917; /* primary text */
+  --color-ink-soft: #48423b; /* secondary text */
+  --color-ink-muted: #6b645c; /* metadata / captions */
+  --color-ink-faint: #a49b90; /* disabled / decorative */
+  --color-hairline: #e8e4de; /* dividers, borders */
+  --color-fill: #f6f3ef; /* subtle background fills, hover ground */
 
-  /* Clinical significance */
-  --color-critical-700: #9f1239;
-  --color-critical-600: #be123c;
-  --color-critical-500: #e11d48;
-  --color-critical-100: #ffe4e9;
-  --color-critical-50: #fff1f3;
+  /* Accent — deep teal. Interaction and identity. */
+  --color-accent: #0f766e; /* buttons, links, active states */
+  --color-accent-strong: #0b5e57; /* hover / pressed */
+  --color-accent-tint: #e2f0ee; /* selected / hover ground */
 
-  --color-attn-700: #92400e;
-  --color-attn-600: #b45309;
-  --color-attn-500: #d97706;
-  --color-attn-100: #fef3c7;
-  --color-attn-50: #fffbeb;
+  /* Status — vibrant, but for accents (dots, marks, colored text, thin fills),
+     never large color blasts. Base for the mark; tint for a subtle fill. */
+  --color-positive: #14a44f; /* improving, good, resolved */
+  --color-positive-tint: #e6f6ec;
+  --color-caution: #f5a524; /* watch, trending wrong (amber-yellow) */
+  --color-caution-tint: #fdf0d6;
+  --color-danger: #e5443c; /* critical, safety conflict */
+  --color-danger-tint: #fceae8;
 
-  --color-good-700: #15803d;
-  --color-good-600: #16a34a;
-  --color-good-100: #dcfce7;
-  --color-good-50: #f0fdf4;
+  /* Stable trend state — a calm sky-blue, deliberately not grey (grey is access
+     state, not a clinical reading). Dot + arrow on a steady measure. */
+  --color-stable: #38bdf8;
 
-  /* Access state — deliberately a different hue family */
-  --color-gate-700: #5b21b6;
-  --color-gate-600: #6d28d9;
-  --color-gate-500: #8b5cf6;
-  --color-gate-100: #ede9fe;
-  --color-gate-50: #f5f3ff;
+  /* The one face for everything. */
+  --font-sans: 'Host Grotesk', system-ui, -apple-system, sans-serif;
 
-  /* Interactive */
-  --color-link-700: #1d4ed8;
-  --color-link-600: #2563eb;
-  --color-link-100: #dbeafe;
-
-  /* ── THREE FACES, THREE JOBS ──────────────────────────────────────────
-     Taken from ui-kit/tokens.css rather than redeclared, so there is one
-     definition and Tailwind's font-sans / font-mono / font-serif utilities
-     resolve to the kit's faces.
-
-     --sans   Inter. Chrome, labels, and — the one place this app departs
-              from the kit — every clinical value. A lab result is not "raw
-              data the machine owns"; it is a measurement a clinician reads
-              under time pressure, and Inter's tabular figures are the
-              insider notation. Setting 146/92 in Garamond would read as
-              naive, which is exactly the failure the brief warns about.
-     --mono   Geist Mono. The metal: MRNs, ICD-10 codes, reference ranges,
-              timestamps. Identifiers the system owns, not findings.
-     --serif  EB Garamond. Display only — the patient's name and page
-              titles. Never a paragraph, never a number. */
-  --font-sans: var(--sans);
-  --font-mono: var(--mono);
-  --font-serif: var(--serif);
-
-  /* ── RADIUS IS A CONSTANT, NEVER A RATIO ──────────────────────────────
-     The kit's three constants, mapped onto Tailwind's scale so `rounded-lg`
-     means "the kit's 14px" everywhere instead of Tailwind's default 8. This
-     is most of why the chart previously read as a generic admin tool: every
-     card was at the framework's default radius. */
-  --radius-sm: 6px;
-  --radius-md: var(--r-sm); /* 8px */
-  --radius-lg: var(--r); /* 14px */
-  --radius-xl: var(--r);
-  --radius-pill: var(--r-pill); /* 28px — a true pill up to 56px tall */
-
-  /* A tight type scale. Clinical density means small steps, not big ones. */
-  --text-2xs: 0.6875rem; /* 11px — metadata, timestamps */
-  --text-2xs--line-height: 1rem;
-  --text-xs: 0.75rem; /* 12px — table cells, labels */
-  --text-xs--line-height: 1.125rem;
-  --text-sm: 0.8125rem; /* 13px — body default */
-  --text-sm--line-height: 1.25rem;
-  --text-base: 0.875rem; /* 14px — emphasis body */
-  --text-base--line-height: 1.375rem;
-  --text-lg: 1rem;
-  --text-lg--line-height: 1.5rem;
-  --text-xl: 1.25rem;
-  --text-xl--line-height: 1.625rem;
-  --text-2xl: 1.5rem;
-  --text-2xl--line-height: 1.875rem;
-  --text-num: 1.375rem; /* the "one number that matters" size */
-  --text-num--line-height: 1.5rem;
+  /* Radius — ONE radius on everything. No per-element variation. */
+  --radius: 16px; /* controls, inputs, cards, panels, modals — all of it */
+  --radius-pill: 999px; /* pills, avatars, toggles */
 }
 
 :root {
@@ -121,28 +92,17 @@ body,
   height: 100%;
 }
 
-/*
-  The canvas, and currently the only visual decision the app makes.
-
-  `overflow: hidden` used to live here because the shell was full-height and
-  non-scrolling while its panes scrolled — the one case ui-kit/tokens.css calls
-  out as legitimate. That shell is gone, and leaving the rule behind would
-  silently break the first normal scrolling page built on top of this. Put it
-  back only if a fixed full-height frame returns.
-*/
 body {
   margin: 0;
-  background: var(--color-bg);
-  color: var(--color-ink-800);
+  background: var(--color-canvas);
+  color: var(--color-ink);
   font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Lab values, vitals, dates — anything that gets scanned in a column.
-   Tabular figures keep digits aligned so the eye can compare down a column. */
+/* Lab values, vitals, dates — anything scanned down a column. Tabular figures
+   keep digits aligned so the eye can compare vertically. */
 .tnum {
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum' 1;
@@ -150,26 +110,115 @@ body {
 
 /* Visible focus everywhere. Keyboard use is a default here, not a retrofit. */
 :where(a, button, [tabindex], input, textarea, select):focus-visible {
-  outline: 2px solid var(--color-link-600);
+  outline: 2px solid currentColor;
   outline-offset: 2px;
   border-radius: 3px;
 }
 
-/* Transitions carry meaning here, so they are short and eased out — a state
-   change should register as having happened, not as a performance. */
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+/* The little target-line tooltip pops in with a gentle spring near the cursor. */
+@keyframes refTipPop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -120%) scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -150%) scale(1);
+  }
 }
 
-@keyframes popIn {
-  from { opacity: 0; transform: translateY(6px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+/* A gated row changing state (locked → pending → granted …) fades its new face
+   in, so the context switch settles rather than snapping. */
+@keyframes faceIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-@keyframes slideUp {
-  from { opacity: 0; transform: translate(-50%, 12px); }
-  to { opacity: 1; transform: translate(-50%, 0); }
+/* A pop-out menu that unfolds from its own vertical centre — top and bottom
+   edges spring outward together, with a little overshoot for a playful open. */
+@keyframes popExpand {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.72);
+  }
+  60% {
+    opacity: 1;
+    transform: scaleY(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+/* The note dock's glyph writes itself out on hover — the three ruled lines draw
+   in left-to-right, staggered, as if the note is being filled in. `both` holds
+   the finished (fully-drawn) state, which is also the resting state, so the
+   lines are only ever mid-stroke while the cursor is on the button. */
+@keyframes noteWrite {
+  from {
+    stroke-dashoffset: 8;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.note-fab:hover .note-line {
+  animation: noteWrite 460ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.note-fab:hover .note-line-2 {
+  animation-delay: 90ms;
+}
+.note-fab:hover .note-line-3 {
+  animation-delay: 180ms;
+}
+
+/* The audit glyph's log-lines draw in on hover, the same gesture as the note. */
+@keyframes logWrite {
+  from {
+    stroke-dashoffset: 12;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.audit-fab:hover .audit-line {
+  animation: logWrite 460ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.audit-fab:hover .audit-line-2 {
+  animation-delay: 90ms;
+}
+.audit-fab:hover .audit-line-3 {
+  animation-delay: 180ms;
+}
+
+/* A jump from the Inbox to a chart row lands with a brief teal ring, so the eye
+   confirms which row it was sent to. An overlay (inset:0 over the target row,
+   above its content, click-through) holds the ring, then fades it. */
+@keyframes rowLand {
+  0%,
+  55% {
+    box-shadow: inset 0 0 0 2px rgba(15, 118, 110, 0.85);
+  }
+  100% {
+    box-shadow: inset 0 0 0 2px rgba(15, 118, 110, 0);
+  }
+}
+.row-land-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  /* match the card's rounding so the ring's corners follow the curve on the
+     first/last rows instead of being sliced flat by the card's clip */
+  border-radius: var(--radius);
+  animation: rowLand 1300ms ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

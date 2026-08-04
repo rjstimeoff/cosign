@@ -26,8 +26,9 @@ display name.
 
 **Invariants**
 - The switch is a **demo affordance**, not a product feature, and is labelled
-  as such. Role switches are written to the audit log flagged `demo: true` and
-  filtered out of the default view (**D18**).
+  as such. It is **not written to the audit log at all** (**D18**) — a real
+  deployment authenticates a login, not a role toggle, so logging it would put
+  the prototype's own scaffolding in a compliance trail.
 - Everything a role can see or do derives from `role`, never from which screen
   you are on.
 
@@ -179,14 +180,22 @@ most recent first, filterable to access events only.
 **Invariants**
 - **Physician-only contents** (**D13**) — the log is the one place a restricted
   item's real name appears outside a granted view.
-- **The tab is visible to the PA anyway** (**D17**), showing an explanation
-  rather than a 404. Being watched in secret is worse than being watched.
-- Demo events (role switches) are logged, then filtered by default (**D18**).
+- **Physician-only, full stop** (**D17**, revised) — the audit is a physician
+  oversight tool with no PA-facing affordance. The honesty thesis governs the
+  *gates* (which withhold something from the PA); the log withholds nothing from
+  the PA, so it owes them no visible tab.
+- Demo events (role switches) are not logged at all (**D18**).
 - The countdown is the promise; the log is the receipt.
 
 ---
 
 ## 9. Pinning — the human override of ranking
+
+> **Cut from the delivered UI (D21, revised).** Logic-complete but not surfaced:
+> on a single-patient chart there is too little signal for a pin to stand out,
+> promoting a row out of its section strips that section's context, and dual
+> placement is clutter. The machinery below is intact; the built chart does
+> without it.
 
 **Logic** `state/session.tsx` — `pins`, `isPinned`, `pinFor`, `pinItem`,
 `unpinItem`, `annotatePin`. `lib/pins.ts` — `resolvePin`, `isPinnable`,
@@ -275,9 +284,12 @@ scaffolding rows plus Jordan.
 - Two conflicts are **in the supplied brief data** and are surfaced rather than
   smoothed over: amoxicillin against a documented penicillin allergy with
   anaphylaxis, and ibuprofen with falling eGFR on an ACE inhibitor.
-- Three deviations from the brief's letter are deliberate and documented: a
-  ninth problem (CKD stage 2), three extra labs (ALT, potassium, urine
-  albumin), and the invented psychosocial detail in the confidential note.
+- Deviations from the brief's letter are deliberate and documented: a ninth
+  problem (CKD stage 2, justified by the declining creatinine/eGFR the brief
+  specifies), four extra labs (ALT, potassium, urine albumin, vitamin D — each
+  tied to the existing story: ALT to the HCV, potassium to lisinopril, UACR to
+  diabetic nephropathy, vitamin D to the deficiency on the problem list), and the
+  invented psychosocial detail in the confidential note.
 - Panel rows carry a name, a time, and a reason and **nothing else**.
   Inventing labs for patients nobody can open would be inventing evidence.
 - `TODAY` is fixed at `2026-07-31` so the demo is reproducible.

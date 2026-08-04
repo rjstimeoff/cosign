@@ -95,6 +95,10 @@ interface SessionValue {
   justExpired: { itemId: string; reason: 'timeout' | 'revoked' } | null
   acknowledgeExpiry: () => void
 
+  /** Raised once when a live grant enters its final minute; shown to both sides. */
+  expiryWarning: { itemId: string } | null
+  acknowledgeExpiryWarning: () => void
+
   accessFor: (itemId: string) => AccessState
   activeGrantFor: (itemId: string) => AccessRequest | undefined
   pendingRequestFor: (itemId: string) => AccessRequest | undefined
@@ -104,6 +108,11 @@ interface SessionValue {
   grantAccess: (requestId: string, minutes: number, note?: string) => void
   denyAccess: (requestId: string, note: string) => void
   revokeAccess: (requestId: string) => void
+
+  /** One-way: lift the gate on a result for good, for everyone. Not a grant. */
+  releaseResult: (itemId: string) => void
+  isReleased: (itemId: string) => boolean
+  releaseInfoFor: (itemId: string) => { itemId: string; at: number; by: string } | undefined
 
   isPinned: (itemId: string) => boolean
   pinFor: (itemId: string) => Pin | undefined
@@ -118,6 +127,24 @@ interface SessionValue {
   cosignNote: (noteId: string) => void
   returnNote: (noteId: string, comment: string) => void
 
+  /**
+   * Note ids whose co-signature the PA has now seen. A fresh co-sign is *news*
+   * (unlike a returned note, which is standing work that clears when resubmitted)
+   * so it notifies once and clears on view. Lifted here, not held in a component,
+   * so the dock and the Inbox agree on one count and can't drift.
+   */
+  seenCosigns: string[]
+  acknowledgeCosign: (noteId: string) => void
+
+  /**
+   * Access decisions (granted / denied) the PA has seen — the request-side mirror
+   * of `seenCosigns`. A decision is the answer to a request the PA made, so it
+   * lands on their status board and clears once viewed; a live grant also drops
+   * on its own when it expires.
+   */
+  seenRequests: string[]
+  acknowledgeRequest: (requestId: string) => void
+
   logView: (target: string, sensitive?: boolean) => void
 }
 
@@ -126,16 +153,39 @@ const SessionContext = createContext<SessionValue | null>(null)
 let seq = 0
 const nextId = (prefix: string) => `${prefix}-${++seq}`
 
-export function SessionProvider({ children }: { children: React.ReactNode }) {
-  const [role, setRoleState] = useState<Role>('pa')
+export function SessionProvider({
+  children,
+  seedRole,
+  seedRequests,
+}: {
+  children: React.ReactNode
+  /** Design-reference only: prime the session to a fixed state so each face of
+   *  a flow can be shown in isolation. The product mounts this with neither. */
+  seedRole?: Role
+  seedRequests?: AccessRequest[]
+}) {
+  const [role, setRoleState] = useState<Role>(seedRole ?? 'pa')
   const [notes, setNotes] = useState<VisitNote[]>(initialNotes)
-  const [requests, setRequests] = useState<AccessRequest[]>([])
+  const [requests, setRequests] = useState<AccessRequest[]>(seedRequests ?? [])
   const [audit, setAudit] = useState<AuditEvent[]>(seedAuditEvents)
   const [pins, setPins] = useState<Pin[]>([])
+  const [seenCosigns, setSeenCosigns] = useState<string[]>([])
+  const [seenRequests, setSeenRequests] = useState<string[]>([])
+  // Results the physician has released to the chart. Release is a one-way act,
+  // distinct from a temporary grant: the item stops being restricted for good,
+  // for everyone. We keep who/when so the released row can attribute it.
+  const [released, setReleased] = useState<
+    { itemId: string; at: number; by: string }[]
+  >([])
   const [now, setNow] = useState(() => Date.now())
   const [justExpired, setJustExpired] = useState<
     { itemId: string; reason: 'timeout' | 'revoked' } | null
   >(null)
+  // A one-shot heads-up when a live grant crosses into its final minute — shown
+  // to both sides. Raised once per grant (tracked by request id) so the ticking
+  // clock can't re-fire it every second.
+  const [expiryWarning, setExpiryWarning] = useState<{ itemId: string } | null>(null)
+  const warnedRef = useRef<Set<string>>(new Set())
 
   const actor = ACTOR[role]
 
@@ -174,6 +224,19 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(id)
   }, [hasLiveGrant])
 
+  // Final-minute heads-up. Fires once as a live grant crosses 60s remaining;
+  // the request id guards against the per-second tick re-raising it.
+  useEffect(() => {
+    for (const r of requests) {
+      if (r.status !== 'granted' || !r.expiresAt) continue
+      const remaining = r.expiresAt - now
+      if (remaining > 0 && remaining <= 60_000 && !warnedRef.current.has(r.id)) {
+        warnedRef.current.add(r.id)
+        setExpiryWarning({ itemId: r.itemId })
+      }
+    }
+  }, [now, requests])
+
   // Expiry as an event. See note 2 above.
   useEffect(() => {
     const lapsed = requests.filter(
@@ -204,25 +267,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setJustExpired({ itemId: lapsed[0].itemId, reason: 'timeout' })
   }, [now, requests])
 
-  const setRole = useCallback(
-    (r: Role) => {
-      setRoleState(r)
-      setAudit((prev) => [
-        ...prev,
-        {
-          id: nextId('aud'),
-          timestamp: Date.now(),
-          actor: ACTOR[r],
-          actorRole: r,
-          action: 'switched-role',
-          target: 'Demo role switched',
-          detail: `Now viewing as ${r === 'pa' ? 'physician assistant' : 'physician'}`,
-          demo: true,
-        },
-      ])
-    },
-    [],
-  )
+  // The role switch is a demo mechanism, not a clinical event — a real
+  // deployment authenticates a user, it doesn't toggle who you are. It is not
+  // logged: an audit trail that recorded it would be recording the prototype's
+  // own scaffolding, which no reader of the log wants (see D18).
+  const setRole = useCallback((r: Role) => setRoleState(r), [])
 
   const activeGrantFor = useCallback(
     (itemId: string) =>
@@ -255,8 +304,20 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
    * lets the interface say "this ended" rather than pretending it was always
    * shut.
    */
+  const isReleased = useCallback(
+    (itemId: string) => released.some((r) => r.itemId === itemId),
+    [released],
+  )
+  const releaseInfoFor = useCallback(
+    (itemId: string) => released.find((r) => r.itemId === itemId),
+    [released],
+  )
+
   const accessFor = useCallback(
     (itemId: string): AccessState => {
+      // A released result is no longer gated for anyone — it is simply in the
+      // chart. This is checked before role so both faces resolve to `visible`.
+      if (isReleased(itemId)) return 'visible'
       if (role === 'physician') return 'visible'
 
       const restricted = isRestricted(itemId)
@@ -271,7 +332,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
       return 'locked'
     },
-    [role, requests, activeGrantFor],
+    [role, requests, activeGrantFor, isReleased],
   )
 
   const requestAccess = useCallback(
@@ -377,6 +438,49 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setJustExpired({ itemId, reason: 'revoked' })
     },
     [log, requests],
+  )
+
+  /*
+    Release is the physician's other verb, and it is not a grant. A grant lends
+    the PA a timed window onto a result that stays restricted; a release decides
+    the result belongs in the record and lifts the gate for good, for everyone.
+    It is one-way — you do not un-publish to a chart — so there is no inverse.
+
+    A release supersedes any open request for the item: the thing the PA asked
+    to see is now simply in the chart, so a still-pending ask is closed rather
+    than left lit on the physician's inbox. The audit keeps the fuller story via
+    its own `released-result` entry.
+  */
+  const releaseResult = useCallback(
+    (itemId: string) => {
+      setReleased((prev) =>
+        prev.some((r) => r.itemId === itemId)
+          ? prev
+          : [...prev, { itemId, at: Date.now(), by: ACTOR.physician }],
+      )
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.itemId === itemId && (r.status === 'pending' || r.status === 'granted')
+            ? {
+                ...r,
+                status: 'granted' as const,
+                decidedAt: new Date().toISOString(),
+                decidedBy: ACTOR.physician,
+                decisionNote: 'Released to the chart',
+                expiresAt: undefined,
+              }
+            : r,
+        ),
+      )
+      setJustExpired(null)
+      log(
+        'released-result',
+        labelForItem(itemId),
+        `Released to the chart, now visible to ${ACTOR.pa}`,
+        false,
+      )
+    },
+    [log],
   )
 
   /* ---- Pins -------------------------------------------------------------
@@ -515,6 +619,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   )
 
   const acknowledgeExpiry = useCallback(() => setJustExpired(null), [])
+  const acknowledgeExpiryWarning = useCallback(() => setExpiryWarning(null), [])
+  const acknowledgeCosign = useCallback(
+    (noteId: string) =>
+      setSeenCosigns((prev) => (prev.includes(noteId) ? prev : [...prev, noteId])),
+    [],
+  )
+  const acknowledgeRequest = useCallback(
+    (requestId: string) =>
+      setSeenRequests((prev) => (prev.includes(requestId) ? prev : [...prev, requestId])),
+    [],
+  )
 
   const value = useMemo<SessionValue>(
     () => ({
@@ -533,6 +648,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       annotatePin,
       justExpired,
       acknowledgeExpiry,
+      expiryWarning,
+      acknowledgeExpiryWarning,
       accessFor,
       activeGrantFor,
       pendingRequestFor,
@@ -541,18 +658,28 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       grantAccess,
       denyAccess,
       revokeAccess,
+      releaseResult,
+      isReleased,
+      releaseInfoFor,
       startNote,
       updateNote,
       submitNote,
       cosignNote,
       returnNote,
+      seenCosigns,
+      acknowledgeCosign,
+      seenRequests,
+      acknowledgeRequest,
       logView,
     }),
     [
       role, actor, setRole, now, notes, requests, audit, justExpired,
-      acknowledgeExpiry, accessFor, activeGrantFor, pendingRequestFor,
+      acknowledgeExpiry, expiryWarning, acknowledgeExpiryWarning,
+      accessFor, activeGrantFor, pendingRequestFor,
       lastRequestFor, requestAccess, grantAccess, denyAccess, revokeAccess,
-      startNote, updateNote, submitNote, cosignNote, returnNote, logView,
+      releaseResult, isReleased, releaseInfoFor,
+      startNote, updateNote, submitNote, cosignNote, returnNote,
+      seenCosigns, acknowledgeCosign, seenRequests, acknowledgeRequest, logView,
       pins, isPinned, pinFor, pinItem, unpinItem, annotatePin,
     ],
   )

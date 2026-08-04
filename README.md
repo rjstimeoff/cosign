@@ -1,9 +1,13 @@
-# XYZ Family Clinic — chart portal prototype
+# COSIGN — a two-role clinical chart portal
 
-An interactive prototype for a two-role clinical chart: physicians and
-physician assistants working the same patient, with different levels of trust.
+An interactive prototype of a chart portal used by **two roles on the same
+patient**: a physician and a physician assistant, working as a team with
+different levels of trust. Built for the Concordare Trials take-home challenge.
 
-Built for the Concordare Trials take-home challenge.
+The whole design was built from scratch, in code, one decision at a time — no
+reference-gathering from existing EHRs, so it reads as an outsider's take on
+*structure* while staying an insider on *notation* (`146/92`, units after
+values, tabular figures).
 
 ```bash
 npm install
@@ -11,137 +15,115 @@ npm run dev
 ```
 
 React · TypeScript · Vite · Tailwind. No backend — all state is in memory, so a
-page refresh resets the demo.
+refresh resets the demo.
 
----
+## Three addresses
+
+| Route | What it is |
+|---|---|
+| `/` | **The product** — the chart portal |
+| `/#/design` | **The design system** — palette, type, space, and every component in isolation (§00–§13) |
+| `/#/decisions` | **The decision log** — 24 decisions, rendered live from `DECISIONS.md` |
 
 ## What to look at, in order
 
-The demo has two switches in the top bar. **Viewing as** changes who you are.
-**Ranked / Flat** switches between the designed chart and a deliberately
-unranked version of the same data.
+Top-right of the bar is **Viewing as** — a demo toggle for who you are (a
+perfectly good fake, per the brief). Two floating docks: the **note** bottom-right
+(both roles), the **audit trail** bottom-left (physician only).
 
-**1. Flip Ranked → Flat.** Same 180 data points, no hierarchy. A1c 8.1 and
-Platelet count 231 are typographically identical; the Hepatitis C result sits in
-plain text with no gate at all. This is the control condition, kept in the repo
-on purpose — the claim that a few things are findable in seconds only means
-something against a measurable alternative.
-
-**2. Read the ranked chart as Sam (PA).** Two safety conflicts the chart found
-on its own, three trends driving today's visit, six more that are moving, and
-everything else one keystroke away. Nothing is deleted.
-
-**3. Look at "Restricted on this chart".** Two locked items, deliberately
-treated differently. One can be requested. One cannot, and says why.
-
-**4. Request access to the pending result.** Give a reason, send it.
-
-**5. Switch to Dr. Osei.** Both the co-sign queue and the access request are
-waiting at the top — everything blocked on you, in one place. Grant access for
-2 minutes.
-
-**6. Switch back to Sam.** The result is visible, with who granted it, why, and
-a live countdown. Wait for it to run out, or have Dr. Osei end it early — either
-way Sam is told, and the two endings read differently.
-
-**7. Submit the visit note, return it as Dr. Osei, revise it as Sam, co-sign it.**
-Watch the track at the top of the note, not the words.
-
-**8. Open Activity as Dr. Osei.** Every view, change, request, and grant.
-
----
+1. **Read the chart as Sam (PA).** It leads with what matters *today*: two safety
+   conflicts the chart *derived* on its own (amoxicillin vs. a penicillin allergy;
+   ibuprofen vs. a failing kidney on an ACE inhibitor), the trends driving this
+   visit, and a watch list — then every roster and log beneath, quieter. Nothing
+   is deleted; the other ninety percent is one glance down.
+2. **Find the restricted result.** In *Driving today*, one row reads **"1 result
+   pending physician review"** — never the test name. Click **Request access**,
+   give a reason, send it.
+3. **Switch to Dr. Osei (physician).** The **Inbox** in the top bar now carries
+   both the note **To co-sign** and the **access request**. Grant access for
+   **2 minutes** (the short option exists so expiry is demonstrable live).
+4. **Switch back to Sam.** The result is now visible — with who granted it, why,
+   and a **live countdown**. Let it run out (a one-minute-left toast fires first),
+   or have Dr. Osei end it early: the two endings are told differently, because a
+   timer lapsing and a person intervening are not the same event.
+5. **The visit note.** Open the bottom-right dock. As Sam, start the note → write
+   → **submit** (it freezes, even for you). As Dr. Osei, **co-sign** it, or
+   **return** it with a comment; as Sam, revise and resubmit. Track the state on
+   the **status track**, not the words — "returned" travels *backward* to Draft.
+6. **The audit trail** (Dr. Osei, bottom-left dock). Every view, change, request,
+   grant, and expiry — grouped by day, with the access events a compliance reader
+   wants one filter away.
 
 ## The decision the brief asks to be defended
 
 **When the PA opens a chart containing something they cannot read, they see that
-something is withheld and what class of thing it is — and nothing else.**
+something is withheld and what *class* of thing it is — and nothing else.**
 
-*The chart never lies about its own completeness, but the placeholder carries no
-clinical payload.*
+> *The chart never lies about its own completeness, but the placeholder carries
+> no clinical payload.*
 
-"1 result pending physician review", never "Hepatitis C antibody". For a
+"1 result pending physician review", never "Hepatitis C antibody" — for a
 stigmatised serology the test name is itself the disclosure, so naming the item
-would leak exactly what the gate exists to protect. Full reasoning, including
-why the three alternatives lose and what this one costs, is in
-[`DECISIONS.md`](./DECISIONS.md) under **D8**.
+would leak exactly what the gate protects. Full reasoning, and why the three
+alternatives lose, is in [`DECISIONS.md`](./DECISIONS.md) under **D8**.
 
-A second decision sits underneath it: the two restricted items are **different
-kinds of secret** and get different mechanisms. A result pending release is a
-temporary workflow state — the PA sees it in days regardless, so a request path
-is reasonable. A confidential note restricted at the patient's explicit request
-is a permanent judgment gate, and it renders **no request button at all**.
-Offering one would invite the PA to apply pressure the patient never consented
-to (**D5**).
+Underneath it, the two restricted items are **different kinds of secret** and get
+different mechanisms (**D5**, **D23**):
 
----
+- A **result pending release** is a temporary workflow state — the PA sees it in
+  days regardless — so a request path is reasonable.
+- A **confidential note**, restricted at the patient's explicit request, is a
+  permanent judgment gate. It offers **no request button**, and it is **invisible
+  to the PA entirely** — for a note restricted this way, even revealing that it
+  exists is a disclosure.
 
 ## Where things live
 
 ```
 src/
+  App.tsx            the entire UI (kept in one file; components extract later)
+  index.css          the design tokens (@theme) + the decisions-so-far log
   data/
-    types.ts          domain model — note the `significance` and `Restricted` types
-    patient.ts        Jordan Reyes, fully specified
+    types.ts         domain model — significance, restriction kinds, note lifecycle
+    patient.ts       Jordan Reyes, fully specified
   state/
-    session.tsx       role, notes, access requests, audit trail, the clock
+    session.tsx      role, notes, access requests, the audit trail, the clock
   lib/
-    derive.ts         allergy/med cross-checks, trend selection
-    format.ts         dates, deltas, durations, significant figures
-  components/
-    TrendCard         a measurement that is doing something
-    Sparkline         trend as shape, coloured by valence not direction
-    SafetyBanner      conflicts the chart found
-    RestrictedItem    every access state, one component
-    AccessCountdown   the hardest requirement in the brief
-    ExpiryNotice      the moment access ends
-    NoteStatusTrack   note lifecycle as position, not text
-    VisitNotePanel    the collaboration seam
-    CosignQueue       physician-only
-  views/
-    ChartView         the ranked chart
-    FlatChart         the control condition
-    AuditView         physician-only activity log
-DECISIONS.md          18 decisions with reasoning and costs
+    derive.ts        derived safety conflicts + trend selection
+    pins.ts          logic-complete, not shipped (see D21)
+    search.ts        logic-complete, not shipped
+    format.ts        dates, deltas, durations
+  components/anim/   the dither field — the trend "mood" behind each reading
+
+DECISIONS.md         24 decisions, with reasoning and costs (revised/cut ones marked)
+FUNCTIONALITY.md     every feature ↔ its logic ↔ the invariant it must keep
 ```
 
----
+Logic (`data/`, `state/`, `lib/`) is layout-agnostic: `significance` lives in the
+data, so ranking and restyling never touch it.
 
 ## Notes on the sample data
 
-Everything not specified in the brief is invented. Two things in the **supplied**
-data are worth flagging, because the prototype surfaces both rather than
-smoothing them over:
+Nothing needs to be medically accurate, but it is kept coherent. Two conflicts
+are in the **supplied** brief data and are surfaced rather than smoothed over
+(the amoxicillin/penicillin and ibuprofen/renal ones above) — `derive.ts`
+*finds* the first by cross-referencing drug classes, so any new drug would be
+checked the same way.
 
-- **Amoxicillin against a documented penicillin allergy with anaphylaxis.**
-  Amoxicillin is a penicillin-class antibiotic. Both appear in the brief.
-- **Ibuprofen with falling eGFR on an ACE inhibitor** — a recognised bad
-  combination for kidneys.
-
-Neither was added to the data. A chart whose purpose is reducing error for
-expert users should find them, so `allergyConflicts()` derives the first one by
-cross-referencing drug classes rather than hardcoding a warning.
-
-Three deviations from the brief's letter, each deliberate and reversible:
-
-- A ninth problem, **chronic kidney disease stage 2**, names the condition the
-  brief describes only as "creatinine creeping up, with a slightly declining
-  eGFR".
-- Three labs the brief does not list — **ALT, potassium, urine albumin** — each
-  load-bearing for a story it does ask for.
-- The **psychosocial detail** in the confidential note is invented; the brief
-  specifies only that one exists.
-
----
+A few deliberate deviations from the brief's letter, each documented and each
+serving the "intentionally dense" mandate: a ninth problem (**CKD stage 2**,
+named from the declining eGFR the brief describes), four extra labs (**ALT,
+potassium, urine albumin, vitamin D** — each tied to the existing story), and the
+invented psychosocial detail in the confidential note.
 
 ## Known limitations
 
-- `significance` is authored per-item. In a real product it would be computed
-  from reference ranges, trend slope, and clinical rules. Either way it is a
-  population-level default, which is why a clinician can override it by pinning
-  (**D21**) — pins are shared, attributed, and audited.
-- Nothing resolves two clinicians disagreeing by pinning, and nothing expires a
-  stale pin.
-- The 2-minute grant option exists so expiry can be demonstrated inside an
-  interview. It is not a serious clinical duration.
-- No persistence. Refreshing resets everything.
-- One patient, one chart. The co-sign queue would span a panel in reality.
+- `significance` is authored per-item; a real product would compute it from
+  reference ranges, trend slope, and rules. Either way it is a population-level
+  default (see D21).
+- **Pinning** (a human override of the ranking) is built in `lib/pins.ts` and
+  tested, but deliberately **not shipped** — on a single-patient chart it reads as
+  ceremony, and moving a row out of its section strips that section's context
+  (**D21**).
+- No persistence — a refresh resets everything.
+- One patient, one chart. A real cosign queue would span a panel of patients.

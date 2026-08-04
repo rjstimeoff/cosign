@@ -1,6 +1,10 @@
 # Decision log
 
-Running record of design decisions and why they were made. Newest at the bottom.
+Running record of design decisions and why they were made — newest at the
+bottom. A few were revised or cut as the build settled; those are kept and marked
+rather than quietly deleted, so the reasoning trail stays honest. (One — a
+flat-chart control condition — was dropped outright when it left the build, hence
+the gap where D7 was.)
 
 ---
 
@@ -49,14 +53,22 @@ clinical story across three screens.
 
 ---
 
-## D4 — Colour means clinical meaning; a separate hue family means access state
+## D4 — Colour carries clinical meaning; access state carries none of its own
 
-**Decision.** Greyscale for all chrome and structure. Red/amber for clinical
-urgency. Violet, used nowhere else, for locked / granted / expired.
+**Decision.** A warm-neutral greyscale for chrome and structure; a deep-teal
+accent for interaction and identity; vibrant green / amber / red for clinical
+status, spent as accents (a dot, a mark, coloured text, a thin fill) rather than
+blasts. Access state — locked / granted / expired — gets **no hue of its own**: a
+gated item reads as neutral grey and is told apart by a lock mark, not a colour.
 
 **Why.** A locked item is not an emergency and an emergency is not a permissions
-problem. If both are red, the PA has to read text to tell which kind of thing
-they are looking at, which defeats the point of colour.
+problem; if both spent colour the PA would have to read text to tell which is
+which, defeating the point. An earlier version reserved a violet family for
+access state — that was cut. Spending a whole hue on "locked" competes with the
+status colours for attention and implies access is itself a clinical signal,
+which it is not. Absence of colour, plus a lock, says "this is a permissions
+thing, not a finding" more quietly and more correctly. The one place the rule
+bends is the Safety block, which is allowed to shout (see D6).
 
 ---
 
@@ -72,17 +84,19 @@ The confidential note is not.
   reviews first; the PA sees it in days regardless. The gate is about sequence,
   so a placeholder costs almost nothing and a request path is reasonable.
 - A **confidential note** is a *permanent judgment gate*. In this chart it
-  exists because Jordan explicitly asked that a psychosocial detail stay out of
-  the general record — and one of their family members works at the clinic. A
-  "request access" button on that note would invite the PA to apply pressure the
-  patient never consented to. The correct affordance is *none*.
+  exists because Jordan explicitly asked that a psychosocial detail — a history
+  of injection drug use, disclosed at an earlier visit — stay out of the general
+  record. A "request access" button on that note would invite the PA to apply
+  pressure the patient never consented to. The correct affordance is *none*.
 
-Giving both the same lock icon and the same button would assert they are the
-same kind of secret. They are not.
+Giving both the same lock icon and the same button would assert they are the same
+kind of secret. They are not.
 
-**Open question.** Whether the confidential note should be visible to the PA at
-all, versus visible-but-inert. Currently modelled as visible-but-inert. See D7
-when written.
+**Resolved (D23).** The confidential note is not shown to the PA at all — not
+even as an inert placeholder — because for a note restricted at the patient's
+request, its very existence is a disclosure. The pending-release *result*, by
+contrast, does show a category placeholder (D8). The two secrets get different
+visibility for the same reason they get different affordances.
 
 ---
 
@@ -104,18 +118,6 @@ today's visit" than any purely visual treatment, and it demonstrates that the
 ranking model has clinical teeth rather than just typographic ones.
 
 **Note.** Nothing in the data was altered to create these. They are as supplied.
-
----
-
-## D7 — Keep the flat version in the repo
-
-**Decision.** `src/views/FlatChart.tsx` renders every fact in the chart with
-uniform weight and no ranking. It stays, reachable in the final build.
-
-**Why.** It is the control condition. The claim "these four things are findable
-in seconds" is only meaningful against a measurable alternative, and the brief
-asks for defended decisions rather than assertions. It also gives the case study
-a real before/after instead of a described one.
 
 ---
 
@@ -196,11 +198,14 @@ entire trust model rests on the interface being honest about access.
 
 ## D11 — The physician sees what is hidden from the PA
 
-**Decision.** Restricted items are marked in the physician's view too, labelled
-"not visible to PA", rather than appearing as ordinary content.
+**Decision.** A restricted item is marked in the physician's view too, not shown
+as ordinary content. The gated HCV result carries a standing "Pending release ·
+awaiting your review" flag, and while a temporary grant is live it reads "Access
+granted · [PA] · expires in [countdown]" — so the physician can always see, at a
+glance, which parts of this chart her PA cannot read.
 
-**Why.** Restriction that is invisible to the person who owns it is impossible
-to reason about. Dr. Osei should be able to see, without hunting, which parts of
+**Why.** Restriction that is invisible to the person who owns it is impossible to
+reason about. Dr. Osei should be able to see, without hunting, which parts of
 this chart her PA cannot read — otherwise she cannot judge whether Sam's draft
 note was written with or without the relevant facts.
 
@@ -276,50 +281,64 @@ PA learns something; hiding the lesson in a sidebar defeats the mechanism.
 
 ---
 
-## D17 — The audit tab is visible to the PA, but its contents are not
+## D17 — The audit trail is physician-only, with no PA-facing affordance
 
-**Decision.** "Activity" appears in the navigation for both roles. Opening it
-as the PA shows an explanation of why it is physician-only rather than a 404 or
-a hidden tab.
+**Decision.** The audit trail is a physician tool — a bottom-left dock, present
+only in the physician's view. The PA has no audit affordance at all: no dock, no
+tab, no placeholder.
 
-**Why.** Being watched in secret is worse than being watched. Sam should know
-the chart records who viewed what — that knowledge is part of what makes the
-access model fair rather than surveillant. Hiding the tab entirely would mean
-the PA learns about the audit trail only if someone tells them.
+**Why (revised).** An earlier version of this decision gave the PA a visible-but-
+empty audit tab, on a "being watched in secret is worse than being watched"
+argument. That was over-engineering a non-problem, and it is recorded here as a
+change rather than quietly rewritten.
 
-The contents stay gated for the reason in D13: the log names restricted items
-in full.
+The access *gates* must be honest because they withhold something *from* the PA —
+the whole design rests on the interface never lying about what it is hiding. The
+audit log withholds nothing from the PA; it records what everyone, the PA
+included, already did. So the honesty thesis that governs the gates does not
+reach the audit trail — there is nothing being kept from Sam to be honest about.
+Audit logging is also standard and disclosed at the policy level in a real
+deployment, not a per-chart UI element, so its absence from the PA's screen is
+not covert surveillance. It is simply a tool that is not theirs.
 
----
-
-## D18 — Demo scaffolding is logged, then filtered
-
-**Decision.** Role switches are written to the audit log flagged `demo: true`,
-excluded from the default view, and surfaced behind a "Show demo events"
-checkbox.
-
-**Why.** Found while reviewing the audit view: role switching appeared three
-times in a row between real clinical events, which made the log read as noise
-and undercut its credibility as a compliance artefact. But silently dropping
-the events would mean the prototype hides its own seams.
-
-Logging them and filtering them by default is the honest version: the demo
-admits what is fake, and the log still reads like something a compliance
-officer would actually use.
+The contents remain physician-only for the reason in **D13**: the log names
+restricted items in full, and is the one place their real names appear outside a
+granted view.
 
 ---
 
-## D19 — Restriction markers state current visibility, not classification
+## D18 — Demo scaffolding is not logged at all
 
-**Decision.** On the physician's view, a gated item's header reads "Visible to
-Sam Whitfield, PA-C right now" while a grant is live, and reverts to "Pending
-release — not visible to PA" when it lapses.
+**Decision.** The role switch is not written to the audit log. It is a demo
+mechanism, not a clinical event, and it leaves no trace in the trail.
 
-**Why.** The first version showed the item's *classification*, which meant the
-header said "not visible to PA" directly beside a running countdown proving the
-opposite. A control whose entire job is telling the physician what her PA can
-see cannot contradict itself — she would have to work out which half to
-believe, and the answer is not obvious from looking.
+**Why (revised).** An earlier version logged role switches flagged `demo: true`
+and hid them behind a "Show demo events" toggle — on a "don't hide the seams"
+argument. That was over-clever twice over: it recorded something that would not
+exist in a real deployment (which authenticates a login, not a role toggle), and
+then added a filter whose only job was to reveal that clutter, which no reader of
+the log wants.
+
+The seam is already honest without it — the role switch sits visibly in the nav,
+plainly labelled a demo affordance. A compliance log's credibility comes from
+containing only the events a compliance officer would actually read; the cleanest
+way to keep it believable is to never put the prototype's own scaffolding in it.
+
+---
+
+## D19 — Restriction markers state what is true now, not a static classification
+
+**Decision.** The physician's markers on a gated item reflect its *current*
+state, never a fixed label. A standing "Pending release · awaiting your review"
+says it is not yet in the permanent record; when a temporary grant is live, a
+second marker reads "Access granted · [PA] · expires in [countdown]". Neither
+ever asserts the PA cannot see something while a live countdown proves they can.
+
+**Why.** An earlier version labelled the item by its *classification* — "not
+visible to PA" — which then sat directly beside a running countdown proving the
+opposite. A control whose whole job is telling the physician what her PA can see
+cannot contradict itself; she would have to work out which half to believe. Two
+current-state markers, each true at the moment it shows, remove the question.
 
 ---
 
@@ -342,76 +361,78 @@ Presence is workflow information and stays visible. Contents are not.
 
 ---
 
-## D21 — The chart's ranking is a default, and a clinician can override it
+## D21 — Considered and cut: pinning, a human override of the ranking
 
-**Decision.** Any measurement can be **pinned** to the top of the chart. Pinned
-items leave the tier the data assigned them and appear in a band above
-"Driving today's visit". Pins are **shared, attributed, and audited** — if Sam
-pins Jordan's eGFR, Dr. Osei sees it pinned, by Sam, dated.
+**Considered.** Letting either clinician *pin* an item to lift it above the
+automatic ranking — shared, attributed, and audited, so a pin would be one
+clinician telling another *watch this* rather than a private view preference. The
+machinery is built and tested (`lib/pins.ts`, `applyPins`, the session actions);
+it is **not wired into the delivered chart.**
 
-**Why.** The brief's real question is *how do you decide what gets surfaced*,
-and until now this prototype answered it entirely from `significance` — a field
-authored in the data, which a real product would compute from reference ranges
-and trend slope. Either way that is a **population-level** answer: it encodes
-what usually matters for a patient like this one. It cannot know that Jordan's
-platelet count matters because of something said in a room.
+**Why cut.** A pin only earns its keep on a dense chart where a deliberate human
+flag can stand out against a dozen competing signals. On a single, well-specified
+patient there is too little to rank against, so a pin reads as ceremony rather
+than judgment — and the mechanics fight the layout: promoting a row *out* of its
+section strips that section's context (a medication scanned for interactions must
+stay in the roster of all thirteen), while echoing it in *both* places is
+clutter. Cutting a fully-built feature that would muddy the chart is the more
+disciplined call than shipping it to look complete.
 
-Ranking automatically and ranking manually are not competing answers. The
-automatic ranking earns its place by being right most of the time and by
-working on a chart nobody has curated. The pin earns its place by being the
-only thing that can carry a fact the data does not contain. Shipping only the
-first claims the algorithm is complete; shipping only the second is the flat
-chart with extra steps.
+## D22 — The physician does not author visit notes; this encounter's note is the PA's
 
-**Why shared rather than personal.** A personal pin is a view preference, and
-view preferences say nothing about how a patient is being cared for. A shared
-pin is a small clinical act: it is one clinician telling another *watch this*,
-through structure rather than through a message that has to be read and
-dismissed. That is also why it carries a name and a timestamp and why it is
-written to the audit trail beside grants and co-signatures — an unattributed
-pin would let anyone rearrange a colleague's chart anonymously.
+In real practice both roles write notes — but each for their own encounters, and
+the co-signature is a *supervision* requirement specific to the PA's notes, not a
+step every note passes through. The brief pins this encounter down: the PA sees
+the patient first and drafts; the physician reviews. So the product models one
+visit note with one author — the PA — and the physician's levers on it are
+**co-sign** and **return**, never co-authoring.
 
-**Why no reason is required.** Access requests require a reason and returned
-notes require a comment; pinning does not. Those two take something away or
-send work back. A pin only says "look at this" — it costs nothing and reveals
-nothing, so a required field in front of it would be ceremony, and ceremony is
-how a good affordance goes unused. A reason can be added afterwards, in place,
-by either role.
+**Considered and rejected: letting the physician write, with a "lock once the PA
+starts."** A lock only solves a concurrency problem, and that problem exists only
+if two people can author the same note — which the scenario never asks for.
+Physician-authored notes would also add a second lifecycle branched on author (a
+PA's note routes to co-sign; a physician's is final on their own signature), which
+buys realism the brief did not ask for and dilutes the two-trust-levels story that
+is the centerpiece.
 
-**What it costs.** Two people can now disagree by pinning, and nothing resolves
-that. A chart could accumulate stale pins from a visit six months ago; nothing
-expires them or prompts a review. Both are real, and both are the price of
-letting the chart be edited by the people using it.
+**The meaningful locks already sit at the right seams.** Submitting freezes the
+note even for its author (**D15**); the physician cannot read a draft until it is
+submitted (**D20**). The physician's view of an unsubmitted note is therefore a
+*gated* card — "a visit note has one author, and this one is Sam's" — which
+implies a physician can draft in general while making plain that for this
+encounter the note is locked to the PA.
 
-### D21a — Anything clinical takes a pin; the limit is on count, not type
+## D23 — The confidential note is absent from the PA's view, not shown as a placeholder
 
-Pinning began on measurements only. Extending it to problems, medications,
-imaging, referrals and immunizations settles three sub-questions.
+**D8** shows the PA a category placeholder for a withheld *result* ("1 result
+pending physician review") because a pending lab is an ordinary workflow state and
+naming the class discloses nothing about the patient. A confidential *note*
+restricted at the patient's request is a different kind of secret: its very
+existence is the disclosure. Telling the PA "1 confidential note" signals that
+something sensitive about this patient is being kept from them — precisely the
+inference the patient asked to avoid when they requested that a psychosocial
+disclosure stay out of the general record.
 
-**Why not restrict by type.** Nobody can explain why potassium takes a pin and
-warfarin does not. A type restriction is invisible in the data model and
-arbitrary from the user's side, and an affordance that appears on some rows but
-not others reads as unfinished rather than as considered.
+So the confidential note is **invisible to the PA entirely** — no locked row, no
+count, nothing — and appears only in the physician's note panel. This is stronger
+protection than a placeholder, and it is the same reasoning that makes the note
+non-requestable (**D5**): there is nothing to request because there is nothing the
+PA is permitted to know is there.
 
-**The real constraint is scarcity, and it is stated rather than enforced.** A
-pin only means something while pins are few; a chart with twelve has rebuilt
-the flat view above the ranked one. Past five, the band says so — "the more
-that is pinned, the less pinning says" — and then does nothing. A hard cap
-would be the app telling a clinician their judgment is wrong, which nothing
-else in this design does: durations, reasons and note contents are all left to
-the person holding the responsibility.
+---
 
-**Pins move what was ranked and copy what was enumerated.** A pinned trend
-leaves its tier, because the tiers are a ranked *selection* and moving a card
-between them changes nothing about what the chart holds. A pinned medication
-stays in the medication list and is marked in place, because that list is a
-**roster** whose completeness is the point — a clinician scanning thirteen
-medications for an interaction must see all thirteen. Lifting warfarin out to
-feature it at the top would be a safety defect dressed as tidiness. The rule is
-a property of the section, not of the item.
+## D24 — The demo opens before the note is started
 
-**Restricted items cannot be pinned.** Not because it would leak — the
-placeholder carries no clinical payload either way — but because pinning one is
-a way for the PA to apply standing, visible pressure about a gate somebody else
-chose. That is the dynamic **D5** avoids by rendering no request button on the
-confidential note. If a thing cannot be requested, it should not be promotable.
+**Decision.** Today's visit note begins in a real **"not started"** state — no
+draft exists until the PA presses *Start note*, which pulls the encounter's data
+forward into an editable draft. The brief implies the PA's current draft already
+exists; this deliberately steps back one beat.
+
+**Why.** Must-work #3 asks that the note's lifecycle be legible at a glance. A
+lifecycle with no visible beginning is only half a state machine — "not started"
+is a real state the physician's view also has to answer ("Sam hasn't started this
+visit's note yet"), and starting from it lets the whole arc —
+nothing → draft → submitted → co-signed, with return looping back — be watched
+from its true start rather than picked up mid-stream. It also makes the
+physician's *gated* pre-submission view (D20, D22) something you arrive at
+honestly rather than a state asserted at load.
