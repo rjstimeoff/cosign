@@ -1,5 +1,8 @@
 # COSIGN — a two-role clinical chart portal
 
+**Live demo → [cosign-two.vercel.app](https://cosign-two.vercel.app/)** (built for
+a wide screen — open it on a laptop or desktop).
+
 An interactive prototype of a chart portal used by **two roles on the same
 patient**: a physician and a physician assistant, working as a team with
 different levels of trust. Built for the Concordare Trials take-home challenge.

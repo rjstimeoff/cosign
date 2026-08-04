@@ -221,6 +221,29 @@ body {
   animation: rowLand 1300ms ease-out forwards;
 }
 
+/* This chart portal is a dense, wide, two-role interface — it is not designed
+   for phones or narrow windows. Below 900px a gate takes over rather than
+   letting the masonry and docks collapse into something broken. Pure CSS so it
+   is right on first paint, no resize flicker. */
+.mobile-gate {
+  display: none;
+}
+@media (max-width: 900px) {
+  .mobile-gate {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 14px;
+    padding: 40px 32px;
+    background: var(--color-canvas);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

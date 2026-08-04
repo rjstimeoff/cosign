@@ -5590,6 +5590,28 @@ function viewFromHash(): View {
   return 'chart'
 }
 
+/* The gate for phones / narrow windows — shown by CSS below 900px (see
+   index.css). Always in the tree; the media query decides whether it covers the
+   app. On-brand and calm: this is a deliberate "not here" rather than a broken
+   layout. */
+function MobileGate() {
+  return (
+    <div className="mobile-gate">
+      <div style={{ fontSize: 20, fontWeight: 600, letterSpacing: '0.02em', color: 'var(--color-ink)' }}>COSIGN</div>
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--color-ink-faint)" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+        <rect x="2.5" y="4" width="19" height="13" rx="2" />
+        <path d="M8.5 20.5h7M12 17.5v3" />
+      </svg>
+      <div style={{ fontSize: 17, fontWeight: 600, color: 'var(--color-ink)' }}>Best viewed on desktop</div>
+      <p style={{ margin: 0, maxWidth: '32ch', fontSize: 14, lineHeight: 1.55, color: 'var(--color-ink-muted)' }}>
+        This is a dense, two-role clinical chart portal built for a wide screen —
+        the ranked chart, the docks, and the access flows need the room. Open it on
+        a laptop or desktop to explore it.
+      </p>
+    </div>
+  )
+}
+
 export default function App() {
   const [view, setView] = useState<View>(viewFromHash)
   useEffect(() => {
@@ -5598,9 +5620,12 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
   return (
-    <SessionProvider>
-      {view === 'reference' ? <Reference /> : view === 'decisions' ? <Decisions /> : <Chart />}
-      <AccessToast />
-    </SessionProvider>
+    <>
+      <MobileGate />
+      <SessionProvider>
+        {view === 'reference' ? <Reference /> : view === 'decisions' ? <Decisions /> : <Chart />}
+        <AccessToast />
+      </SessionProvider>
+    </>
   )
 }
